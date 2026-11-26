@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HuniWorld — Модерация и Обжалование</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; color: #fff;
+      background: radial-gradient(circle at top, #1b2838 0%, #0d1117 100%);
+      display: flex; justify-content: center; align-items: center; padding: 20px;
+    }
+    .card {
+      width: 100%; max-width: 520px; background: rgba(22, 27, 34, 0.92);
+      border: 1px solid #30363d; border-radius: 18px; padding: 28px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    }
+    h1 { margin: 0 0 6px; text-align: center; font-size: 26px; color: #58a6ff; }
+    p.sub { text-align: center; color: #8b949e; margin: 0 0 22px; font-size: 14px; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+    .tab {
+      flex: 1; padding: 12px; border: none; border-radius: 10px; cursor: pointer;
+      font-weight: 700; font-size: 14px; transition: 0.2s; color: #fff; background: #21262d;
+    }
+    .tab.active-green { background: #238636; box-shadow: 0 0 15px rgba(35,134,54,0.5); }
+    .tab.active-red { background: #da3633; box-shadow: 0 0 15px rgba(218,54,51,0.5); }
+    label { display: block; font-size: 13px; color: #c9d1d9; margin: 12px 0 5px; }
+    input, textarea {
+      width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid #30363d;
+      background: #0d1117; color: #fff; font-size: 14px; outline: none;
+    }
+    input:focus, textarea:focus { border-color: #58a6ff; }
+    textarea { resize: vertical; min-height: 75px; }
+    .btn-submit {
+      width: 100%; margin-top: 20px; padding: 14px; border: none; border-radius: 12px;
+      font-size: 16px; font-weight: 700; color: #fff; cursor: pointer; transition: 0.2s;
+    }
+    .btn-green { background: linear-gradient(135deg, #2ea043, #238636); }
+    .btn-red { background: linear-gradient(135deg, #f85149, #da3633); }
+    .btn-submit:hover { opacity: 0.9; transform: translateY(-1px); }
+    .hidden { display: none; }
+    .status { margin-top: 15px; text-align: center; font-weight: 600; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>⚔️ HuniWorld</h1>
+    <p class="sub">Официальный портал модерации и разбанов</p>
+
+    <div class="tabs">
+      <button id="tabAnketa" class="tab active-green" onclick="switchTab('anketa')">✅ Анкета на модера</button>
+      <button id="tabUnban" class="tab" onclick="switchTab('unban')">🚨 Обжалование бана</button>
+    </div>
+
+    <form id="formAnketa" onsubmit="sendAnketa(event)">
+      <label>Ваш Telegram (@username):</label>
+      <input type="text" id="a_tg" placeholder="@durov" required />
+
+      <label>1. Почему вы выбрали именно нас?</label>
+      <textarea id="a_q1" required></textarea>
+
+      <label>2. Почему вы хотите на модерацию?</label>
+      <textarea id="a_q2" required></textarea>
+
+      <label>3. Разбираетесь ли вы в командах?</label>
+      <input type="text" id="a_q3" required />
+
+      <label>4. Сколько вам лет? (От 13-14)</label>
+      <input type="number" id="a_q4" min="10" max="99" required />
+
+      <label>5. Сколько вы спите?</label>
+      <input type="text" id="a_q5" required />
+
+      <label>6. Ваш игровой ник?</label>
+      <input type="text" id="a_q6" required />
+
+      <button type="submit" class="btn-submit btn-green">Отправить анкету</button>
+    </form>
+    <form id="formUnban" class="hidden" onsubmit="sendUnban(event)">
+      <label>Ваш Telegram (@username):</label>
+      <input type="text" id="u_tg" placeholder="@durov" required />
+
+      <label>Фото / скриншот бана (обязательно):</label>
+      <input type="file" id="u_photo" accept="image/*" required />
+
+      <label>Ник админа / модера / хелпера:</label>
+      <input type="text" id="u_admin" required />
+
+      <label>Причина бана и текст обжалования:</label>
+      <textarea id="u_reason" required></textarea>
+
+      <button type="submit" class="btn-submit btn-red">Отправить обжалование</button>
+    </form>
+
+    <div id="status" class="status"></div>
+  </div>
+
+  <script>
+    const TOKEN = "9143199035:AAF9veQ9qKWMMFun0StrSikKJ79aQv1UecQ";
+    const ADMIN_ID = "8550349327";
+
+    function switchTab(type) {
+      document.getElementById('status').innerText = '';
+      if (type === 'anketa') {
+        document.getElementById('formAnketa').classList.remove('hidden');
+        document.getElementById('formUnban').classList.add('hidden');
+        document.getElementById('tabAnketa').className = 'tab active-green';
+        document.getElementById('tabUnban').className = 'tab';
+      } else {
+        document.getElementById('formAnketa').classList.add('hidden');
+        document.getElementById('formUnban').classList.remove('hidden');
+        document.getElementById('tabAnketa').className = 'tab';
+        document.getElementById('tabUnban').className = 'tab active-red';
+      }
+    }
+
+    async function sendAnketa(e) {
+      e.preventDefault();
+      const st = document.getElementById('status');
+      st.innerText = '⏳ Отправка анкеты...';
+
+      const text =
+        `🌐 <b>Новая анкета с САЙТА!</b>\n\n` +
+        `🔗 <b>Telegram:</b> ${document.getElementById('a_tg').value}\n` +
+        `1. <b>Почему мы:</b> ${document.getElementById('a_q1').value}\n` +
+        `2. <b>Почему на модерку:</b> ${document.getElementById('a_q2').value}\n` +
+        `3. <b>Команды:</b> ${document.getElementById('a_q3').value}\n` +
+        `4. <b>Возраст:</b> ${document.getElementById('a_q4').value}\n` +
+        `5. <b>Сон:</b> ${document.getElementById('a_q5').value}\n` +
+        `6. <b>Ник:</b> ${document.getElementById('a_q6').value}`;
+
+      const res = await fetch(`https://telegram.org{TOKEN}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: ADMIN_ID, text: text, parse_mode: 'HTML' })
+      });
+
+      if (res.ok) {
+        st.style.color = '#3fb950';
+        st.innerText = '✅ Анкета отправлена администрации!';
+        e.target.reset();
+      } else {
+        st.style.color = '#f85149';
+        st.innerText = '❌ Ошибка отправки. Проверьте интернет.';
+      }
+    }
+
+    async function sendUnban(e) {
+      e.preventDefault();
+      const st = document.getElementById('status');
+      st.innerText = '⏳ Загрузка фото и отправка...';
+
+      const formData = new FormData();
+      formData.append('chat_id', ADMIN_ID);
+      formData.append('photo', document.getElementById('u_photo').files);
+      formData.append('parse_mode', 'HTML');
+      formData.append('caption',
+        `🌐🚨 <b>Новое обжалование с САЙТА!</b>\n\n` +
+        `🔗 <b>Telegram:</b> ${document.getElementById('u_tg').value}\n` +
+        `👮 <b>Ник модера/админа:</b> ${document.getElementById('u_admin').value}\n` +
+        `📝 <b>Обжалование:</b> ${document.getElementById('u_reason').value}`
+      );
+
+      const res = await fetch(`https://telegram.org{TOKEN}/sendPhoto`, {
+        method: 'POST',
+        body: formData
+      });
+
+      if (res.ok) {
+        st.style.color = '#3fb950';
+        st.innerText = '✅ Обжалование с фото отправлено!';
+        e.target.reset();
+      } else {
+        st.style.color = '#f85149';
+        st.innerText = '❌ Ошибка отправки фото.';
+      }
+    }
+  </script>
+</body>
+</html>
